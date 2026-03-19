@@ -1,0 +1,81 @@
+{% extends 'chatbot/base.html' %}
+{% load django_bootstrap5 %}
+
+{% block title %}Task &mdash; Chat{% endblock %}
+
+{% block content %}
+    Your agent is here to serve you!
+    <section>
+        <div class="container py-5" style="padding: 0px;">
+            {% bootstrap_button "Back to dashboard" button_type="link" extra_classes="text-end rounded-3" href="/" %}
+            <div class="row d-flex justify-content-center">
+                <div class="col-md-8 col-lg-12 col-xl-12">
+
+                    <div class="card" style="border-radius: 15px;">
+                        <div class="card-header d-flex justify-content-between align-items-center p-3 bg-info text-white
+                            border-bottom-0" style="border-top-left-radius: 15px; border-top-right-radius: 15px;">
+                            <i class="fas fa-angle-left"></i>
+                            <p class="mb-0 fw-bold">Live chat</p>
+                            <i class="fas fa-times"></i>
+                        </div>
+                        <div class="card-body" id="chat1">
+
+                            <div class="d-flex flex-row justify-content-end mb-4">
+                                <div class="p-3 me-3 border" style="border-radius: 15px; background-color: #fbfbfb;">
+                                    <p class="small mb-0">Thank you for reaching out and to help you, I'd like to know
+                                        what's on your mind?</p>
+                                </div>
+                                <span style="align-self: center"><b>{{ agentName }}</b></span>
+                            </div>
+                        </div>
+                        <div class="card-footer text-muted d-flex justify-content-start align-items-center p-3">
+                            <input type="text" class="form-control" placeholder="Your query/message" id="input-message"
+                                   aria-label="Recipient's username" aria-describedby="button-addon2" />
+                            <button data-mdb-button-init data-mdb-ripple-init class="btn btn-info" type="button" disabled
+                                    id="button-addon2" style="padding-top: .55rem;">
+                                Send
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </section>
+    <script>
+    btn = document.getElementById("button-addon2");
+    chat = document.getElementById("chat1");
+    message = document.getElementById("input-message");
+    message.addEventListener("keydown", e => {
+        if (message.value.length > 0) {
+            btn.disabled = false;
+            if (e.code == 'Enter') btn.click();
+        }
+        else btn.disabled = true;
+    });
+    btn.addEventListener("click", e => {
+        chat.innerHTML += "<div class=\"d-flex flex-row justify-content-start mb-4\"><span style='align-self: center'>"+
+            "<b>User</b></span\><div class=\"p-3 ms-3\" style=\"border-radius: 15px; background-color: #39c0ed;\">" +
+            "<p class=\"small mb-0\">" + message.value + "</p></div></div>";
+        btn.disabled = true;
+        // message.value = "";
+        fetch('/traces/',
+            {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({user_message: message.value}),
+            }
+        ).then(response => {
+            return response.json();
+        }).then(data => {
+            console.log(data)
+            chat.innerHTML += "<div class=\"d-flex flex-row justify-content-end mb-4\">" +
+                "<div class=\"p-3 me-3 border\" style=\"border-radius: 15px; background-color: #fbfbfb;\">" +
+                "<p class=\"small mb-0\">" + data['bot_response'] + "</p>" +
+                "</div>" +
+                "<span style=\"align-self: center\"><b>{{ agentName }}</b></span>" +
+                "</div>";
+        });
+        message.value = "";
+    })
+    </script>
+{% endblock %}

@@ -1,0 +1,200 @@
+{% extends 'chatbot/base.html' %}
+{% load django_bootstrap5 %}
+
+{% block title %}Task &mdash; Home{% endblock %}
+
+{% block content %}
+
+    <!-- Modal -->
+    <div class="modal fade modal-dialog-scrollable" id="detailModal" tabindex="-1" aria-labelledby="detailModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="detailModalLabel"></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="detailModalUserMessage"></p>
+                    <p id="detailModalAgentResponse"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-success" data-bs-dismiss="modal">Close</button>
+                    <!--button type="button" class="btn btn-primary">Save changes</button-->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row col-xl-16 col-md-16">
+        <div class="card" style="width: 17rem;">
+            <div class="card-body" id="account-access">
+                <h5 class="card-title">Account Access</h5>
+            </div>
+        </div>
+        <div class="card" style="width: 17rem;">
+            <div class="card-body" id="billing">
+                <h5 class="card-title">Billing</h5>
+            </div>
+        </div>
+        <div class="card" style="width: 17rem;">
+            <div class="card-body" id="cancellation">
+                <h5 class="card-title">Cancellation</h5>
+            </div>
+        </div>
+        <div class="card" style="width: 17rem;">
+            <div class="card-body" id="general-inquiry">
+                <h5 class="card-title">General Inquiry</h5>
+            </div>
+        </div>
+        <div class="card" style="width: 17rem;">
+            <div class="card-body" id="refund">
+                <h5 class="card-title">Refund</h5>
+            </div>
+        </div>
+    </div>
+    <div class="row" style="margin-top: 50px;">
+        <div class="dropdown d-flex justify-content-between" style="margin-bottom: 50px; padding-left: 0; padding-right: 0;">
+            <button
+                    class="btn rounded-3 wrapper"
+                    type="button"
+                    id="dropdownMenuButton1"
+                    data-bs-toggle="dropdown"
+                    data-hover="dropdown"
+                    aria-expanded="false"
+            >
+                <span>Filter</span>
+            </button>
+
+            <ul
+                    class="dropdown-menu dropdown-menu-end"
+                    aria-labelledby="dropdownMenuButton1"
+            >
+                <li>
+                    <a class="dropdown-item" onclick="filter(null)">All</a>
+                </li>
+                <li>
+                    <a class="dropdown-item" onclick="filter('ACC')">Account Access</a>
+                </li>
+                <li>
+                    <a class="dropdown-item" onclick="filter('BIL')">Billing</a>
+                </li>
+                <li>
+                    <a class="dropdown-item" onclick="filter('CAN')">Cancellation</a>
+                </li>
+                <li>
+                    <a class="dropdown-item" onclick="filter('GEN')">General Inquiry</a>
+                </li>
+                <li>
+                    <a class="dropdown-item" onclick="filter('REF')">Refund</a>
+                </li>
+            </ul>
+            {% bootstrap_button "Start Chat" button_type="link" extra_classes="text-end rounded-3" href="/chat" %}
+        </div>
+        <table class="table table-hover table-bordered">
+            <thead>
+            <tr class="table-dark">
+                <th scope="col">ID</th>
+                <th scope="col">Timestamp</th>
+                <th scope="col">User Message</th>
+                <th scope="col">Bot Response</th>
+                <th scope="col">Category</th>
+                <th scope="col">Response Time (ms)</th>
+            </tr>
+            </thead>
+            <tbody id="tableBody">
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        tableBody = document.getElementById("tableBody");
+        var detailModal = new bootstrap.Modal(document.getElementById("detailModal"), {});
+        userMessage = document.getElementById("detailModalUserMessage");
+        agentResponse = document.getElementById("detailModalAgentResponse");
+        modalTitle = document.getElementById("detailModalLabel");
+        var tableData;
+        var categoryColorMapping = {
+            "Account Access": "table-info",
+            "Billing": "table-success",
+            "Cancellation": "table-warning",
+            "General Inquiry": "table-primary",
+            "Refund": "table-danger"
+        };
+        fetch('/traces').then(response => {
+            if (response.ok) return response.json();
+        }).then(data => {
+            tableData = data;
+            data.forEach(row => {
+                tableBody.innerHTML += `<tr onClick="rowClick(this)" class="${categoryColorMapping[row.category]}"><td>${row.id}</td><td>${row.timestamp}</td>` +
+                    `<td>${row.user_message.substring(0, 30)}</td>` +
+                    `<td>${row.bot_response ? row.bot_response.substring(0, 35): ""}</td>` +
+                    `<td class="category">${row.category}</td><td>${row.response_time_ms}</td></tr>`;
+            });
+        })
+        var rowClick = (row) => {
+            traceId = row.getElementsByTagName('td')[0].innerHTML;
+            for (i=0; i<tableData.length; i++){
+                if (traceId == tableData[i].id){
+                    modalTitle.innerHTML = tableData[i].timestamp;
+                    userMessage.innerHTML = `<b>User Message:</b> ${tableData[i].user_message}`;
+                    agentResponse.innerHTML = `<b>Agent Response:</b> ${tableData[i].bot_response}`;
+                }
+            }
+            detailModal.show();
+        };
+        var filter = (category) => {
+            rows = tableBody.getElementsByTagName('tr');
+            for (i=0; i<rows.length; i++){
+                console.log(category, rows[i].getElementsByClassName('category')[0].innerHTML == 'Billing');
+                switch (category){
+                    case 'GEN':
+                        if ((rows[i].getElementsByClassName('category')[0].innerHTML == 'General Inquiry'))
+                            rows[i].style.display = "";
+                        else rows[i].style.display = "none";
+                        break;
+                    case 'REF':
+                        if ((rows[i].getElementsByClassName('category')[0].innerHTML == 'Refund'))
+                            rows[i].style.display = "";
+                        else rows[i].style.display = "none";
+                        break;
+                    case 'ACC':
+                        if ((rows[i].getElementsByClassName('category')[0].innerHTML == 'Account Access'))
+                            rows[i].style.display = "";
+                        else rows[i].style.display = "none";
+                        break;
+                    case 'BIL':
+                        if ((rows[i].getElementsByClassName('category')[0].innerHTML == 'Billing'))
+                            rows[i].style.display = "";
+                        else rows[i].style.display = "none";
+                        break;
+                    case 'CAN':
+                        if ((rows[i].getElementsByClassName('category')[0].innerHTML == 'Cancellation'))
+                            rows[i].style.display = "";
+                        else rows[i].style.display = "none";
+                        break;
+                    case null:
+                        rows[i].style.display = "";
+                }
+            }
+        };
+        fetch('/analytics').then(response => {
+            if (response.ok) return response.json();
+        }).then(data => {
+            cards = document.getElementsByClassName('card-body');
+            for (i=0; i<cards.length; i++){
+                cardIsEmpty = true;
+                for (j=0; j<data.categories.length; j++){
+                    if (cards[i].innerHTML.includes(data.categories[j].name)){
+                        cards[i].innerHTML += `<span>Avg Resp Time: ${data.categories[j].average_response_time}</span>` +
+                            `<br><span>Query Count: ${data.categories[j].count}</span>`;
+                        cardIsEmpty = false;
+                    }
+                }
+                if (cardIsEmpty){
+                    cards[i].innerHTML += `<span>Avg Resp Time: 0</span>` +
+                        `<br><span>Query Count: 0</span>`;
+                }
+            }
+        });
+    </script>
+{% endblock %}
