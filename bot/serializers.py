@@ -1,5 +1,5 @@
 from django.conf import settings
-from rest_framework import serializers
+from rest_framework import exceptions, serializers
 from .models import Trace
 
 from google import genai
@@ -81,43 +81,49 @@ class TracePOSTSerializer(serializers.ModelSerializer):
 
     def get_response(self, validated_data):
         client = genai.Client(api_key=settings.AI_AGENT_KEY)
-        response = client.models.generate_content(
-            model=settings.AI_AGENT_MODEL,
-            config=types.GenerateContentConfig(
-                system_instruction="You are {}, a hard working chat support agent at ACME SaaS corporation who strives" +
-                                   " to maximise customer retention for ACME SaaS".format(settings.AI_AGENT_PERSONA)
-            ),
-            contents=validated_data['user_message']
-        )
-        self.get_response_time()
-        return response.text
+        try:
+            response = client.models.generate_content(
+                model=settings.AI_AGENT_MODEL,
+                config=types.GenerateContentConfig(
+                    system_instruction="You are {}, a hard working chat support agent at ACME SaaS corporation who " +
+                                       "strives to maximise customer retention for ACME SaaS".format(settings.AI_AGENT_PERSONA)
+                ),
+                contents=validated_data['user_message']
+            )
+            self.get_response_time()
+            return response.text
+        except genai.errors.ClientError as error:
+            raise exceptions.ParseError({"error": error.message}, code=error.details["error"]["code"])
 
     def get_category(self, validated_data):
         client = genai.Client(api_key=settings.AI_AGENT_KEY)
-        response = client.models.generate_content(
-            model=settings.AI_AGENT_MODEL,
-            config=types.GenerateContentConfig(
-                system_instruction="You are front desk agent at ACME SaaS Corp. and you have to route incoming " +
-                "queries to various specialists. Invoices, payment methods, subscriptions, discounts, etc. are for billing " +
-                "specialist; refund, product return, charge dispute, money back, duplicate payments, etc. are for the "+
-                "refund specialist; login, password, account lockout, MFA, member addition or removal, etc. are for "+
-                "the account specialist; account closure, plan downgrade, cancellation, etc. are for the cancellation "+
-                "specialist, and the remainder are for the general specialist. Try your best to not lose any customer "+
-                "and route to cancellation specialist only if inevitable, and just say the specialist"
-            ), contents=validated_data['user_message']
-        )
-        print(response.text)
+        try:
+            response = client.models.generate_content(
+                model=settings.AI_AGENT_MODEL,
+                config=types.GenerateContentConfig(
+                    system_instruction="You are front desk agent at ACME SaaS Corp. and you have to route incoming " +
+                    "queries to various specialists. Invoices, payment methods, subscriptions, discounts, etc. are " +
+                    "for billing specialist; refund, product return, charge dispute, money back, duplicate payments, " +
+                    "etc. are for the refund specialist; login, password, account lockout, MFA, member addition or "+
+                    "removal, etc. are for the account specialist; account closure, plan downgrade, cancellation, " +
+                    "are for the cancellation specialist, and the remainder are for the general specialist. Try your " +
+                    "best to not lose any customer and route to cancellation specialist only if inevitable, and just " +
+                    "say the specialist"
+                ), contents=validated_data['user_message']
+            )
 
-        if "billing" in response.text.lower():
-            return "BIL"
-        elif "account" in response.text.lower():
-            return "ACC"
-        elif "cancel" in response.text.lower():
-            return "CAN"
-        elif "refund" in response.text.lower():
-            return "REF"
-        else:
-            return "GEN"
+            if "billing" in response.text.lower():
+                return "BIL"
+            elif "account" in response.text.lower():
+                return "ACC"
+            elif "cancel" in response.text.lower():
+                return "CAN"
+            elif "refund" in response.text.lower():
+                return "REF"
+            else:
+                return "GEN"
+        except genai.errors.ClientError as error:
+            raise exceptions.ParseError({"error": error.message}, code=error.details["error"]["code"])
 
     def create(self, validated_data):
         trace = Trace.objects.create(user_message=validated_data['user_message'], bot_response=self.get_response(validated_data),

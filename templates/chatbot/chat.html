@@ -65,12 +65,20 @@
                 body: JSON.stringify({user_message: message.value}),
             }
         ).then(response => {
-            return response.json();
+            if (response.ok) return response.json();
+            else throw new Error()
         }).then(data => {
-            console.log(data)
             chat.innerHTML += "<div class=\"d-flex flex-row justify-content-end mb-4\">" +
                 "<div class=\"p-3 me-3 border\" style=\"border-radius: 15px; background-color: #fbfbfb;\">" +
                 "<p class=\"small mb-0\">" + data['bot_response'] + "</p>" +
+                "</div>" +
+                "<span style=\"align-self: center\"><b>{{ agentName }}</b></span>" +
+                "</div>";
+        }).catch(error => {
+            console.log(error);
+            chat.innerHTML += "<div class=\"d-flex flex-row justify-content-end mb-4\">" +
+                "<div class=\"p-3 me-3 border\" style=\"border-radius: 15px; background-color: #fbfbfb;\">" +
+                "<p class=\"small mb-0\">Your chatbot went offline at the moment, try again later!</p>" +
                 "</div>" +
                 "<span style=\"align-self: center\"><b>{{ agentName }}</b></span>" +
                 "</div>";
